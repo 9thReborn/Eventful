@@ -1,0 +1,42 @@
+import dotenv from "dotenv";
+import { z } from "zod";
+
+dotenv.config({ quiet: true });
+
+/**
+ * One schema does two jobs:
+ *  1. At runtime it checks process.env when the app starts (fail fast, clear message).
+ *  2. At compile time, `z.infer` turns it into the `Env` type, so `env.PORT` is a `number`,
+ *     not `string | undefined` like raw process.env values.
+ * New variables (JWT secrets, Paystack keys, Redis URL) get added here as each step needs them.
+ */
+const EnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+  // Env vars are always strings; z.coerce turns "4000" into 4000 before validating.
+  PORT: z.coerce.number().int().positive().default(4000),
+  MONGODB_URI: z
+    .string()
+    .regex(
+      /^mongodb(\+srv)?:\/\//,
+      "must be a MongoDB connection string (mongodb:// or mongodb+srv://)",
+    ),
+  CORS_ORIGIN: z.string().default("*"),
+});
+
+export type Env = z.infer<typeof EnvSchema>;
+
+/**
+ * Takes the source as a parameter (default: process.env) so tests can pass a fake object
+ * instead of editing the real environment.
+ */
+export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+  const result = EnvSchema.safeParse(source);
+  if (!result.success) {
+    throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
+  }
+  return result.data;
+}
+
+export const env: Env = loadEnv();
