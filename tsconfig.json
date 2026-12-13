@@ -1,0 +1,31 @@
+{
+  // Base config: used by your editor, `npm run typecheck` and Jest.
+  // It covers src/ AND tests/ so test files are type-checked too.
+  "compilerOptions": {
+    /* ---- What JavaScript comes out ---- */
+    "target": "ES2023", // Node 22 runs ES2023 natively, so TS doesn't down-level classes, async/await, etc.
+    "lib": ["ES2023"], // Only the JS built-ins (no DOM: this is a server, `document` should be an error)
+    "module": "nodenext", // Make TS follow Node's real module rules. No "type": "module" in package.json => CommonJS output
+    "moduleResolution": "nodenext",
+    "esModuleInterop": true, // Lets us write `import express from 'express'` for CommonJS packages
+    "isolatedModules": true, // Every file must compile on its own => fast per-file transpiling in Jest/tsx
+    "resolveJsonModule": true,
+    "sourceMap": true, // Stack traces point at .ts lines, not compiled .js
+
+    /* ---- How strict the checker is ---- */
+    "strict": true, // strictNullChecks, noImplicitAny, useUnknownInCatchVariables, ...
+    "noUncheckedIndexedAccess": true, // arr[0] / record[key] are `T | undefined`, so you must handle "missing"
+    "noImplicitOverride": true,
+    "noImplicitReturns": true,
+    "noFallthroughCasesInSwitch": true,
+    "forceConsistentCasingInFileNames": true, // macOS ignores filename case; Linux (Render) doesn't
+    "skipLibCheck": true, // Don't type-check node_modules' .d.ts files (slow, and not our bugs)
+
+    /* ---- Ambient type packages ---- */
+    "types": ["node", "jest"], // Explicit list: Node globals + Jest globals (describe/it/expect)
+
+    "rootDir": ".",
+    "outDir": "dist"
+  },
+  "include": ["src", "tests"]
+}

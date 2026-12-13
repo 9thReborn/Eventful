@@ -1,0 +1,10 @@
+{
+  // Production build only: compiles src/ to dist/, leaves tests and Jest types out.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "types": ["node"]
+  },
+  "include": ["src"]
+}
