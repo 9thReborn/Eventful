@@ -1,29 +1,41 @@
 import { loadEnv } from "../../src/config/env";
 
+// The minimum a valid environment needs. Each test spreads it and overrides one thing, so a
+// new required variable means updating this one object, not every test.
+const required = {
+  MONGODB_URI: "mongodb://localhost/eventful",
+  JWT_ACCESS_SECRET: "x".repeat(32),
+};
+
 describe("loadEnv", () => {
-  it("applies defaults and coerces PORT to a number", () => {
-    const env = loadEnv({
-      MONGODB_URI: "mongodb://localhost/eventful",
-      PORT: "5000",
-    });
+  it("applies defaults and coerces numeric strings to numbers", () => {
+    const env = loadEnv({ ...required, PORT: "5000" });
     expect(env.PORT).toBe(5000);
     expect(env.NODE_ENV).toBe("development");
     expect(env.CORS_ORIGIN).toBe("*");
+    expect(env.JWT_ACCESS_TTL_SECONDS).toBe(900);
+    expect(env.REFRESH_TOKEN_TTL_DAYS).toBe(7);
   });
 
   it("accepts mongodb+srv URIs (Atlas)", () => {
     expect(() =>
-      loadEnv({ MONGODB_URI: "mongodb+srv://user:pw@cluster.example.net/db" }),
+      loadEnv({ ...required, MONGODB_URI: "mongodb+srv://user:pw@cluster.example.net/db" }),
     ).not.toThrow();
   });
 
   it("fails fast with a readable message when a variable is missing or invalid", () => {
     expect(() => loadEnv({})).toThrow(/MONGODB_URI/);
-    expect(() => loadEnv({ MONGODB_URI: "postgres://nope" })).toThrow(
-      /MongoDB connection string/,
-    );
     expect(() =>
-      loadEnv({ MONGODB_URI: "mongodb://x", NODE_ENV: "staging" }),
-    ).toThrow(/NODE_ENV/);
+      loadEnv({ ...required, MONGODB_URI: "postgres://nope" }),
+    ).toThrow(/MongoDB connection string/);
+    expect(() => loadEnv({ ...required, NODE_ENV: "staging" })).toThrow(
+      /NODE_ENV/,
+    );
+  });
+
+  it("rejects a JWT secret that is too short to be safe", () => {
+    expect(() => loadEnv({ ...required, JWT_ACCESS_SECRET: "secret" })).toThrow(
+      /32 characters/,
+    );
   });
 });

@@ -3,6 +3,7 @@ import cors from "cors";
 import helmet from "helmet";
 import { env } from "./config/env";
 import { healthRouter } from "./modules/health/health.router";
+import { authRouter } from "./modules/auth/auth.router";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 
 /**
@@ -21,7 +22,7 @@ export function createApp(): Express {
   app.use(express.json({ limit: '100kb' }));
 
   app.use('/health', healthRouter);
-  // app.use('/api/v1/auth', authRouter);   <- step 2
+  app.use('/api/v1/auth', authRouter); 
 
   app.use(notFound);
   app.use(errorHandler); // must be registered last
