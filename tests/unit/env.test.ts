@@ -5,6 +5,8 @@ import { loadEnv } from "../../src/config/env";
 const required = {
   MONGODB_URI: "mongodb://localhost/eventful",
   JWT_ACCESS_SECRET: "x".repeat(32),
+  PAYSTACK_SECRET_KEY: "sk_test_abc",
+  QR_SIGNING_SECRET: "q".repeat(32),
 };
 
 describe("loadEnv", () => {
@@ -31,6 +33,12 @@ describe("loadEnv", () => {
     expect(() => loadEnv({ ...required, NODE_ENV: "staging" })).toThrow(
       /NODE_ENV/,
     );
+  });
+
+  it("rejects a Paystack key that isn't a secret key (e.g. the public pk_ key)", () => {
+    expect(() =>
+      loadEnv({ ...required, PAYSTACK_SECRET_KEY: "pk_test_abc" }),
+    ).toThrow(/Paystack secret key/);
   });
 
   it("rejects a JWT secret that is too short to be safe", () => {

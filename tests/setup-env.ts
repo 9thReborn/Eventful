@@ -10,3 +10,7 @@ process.env.REDIS_URL = "";
 // is tested separately with a small limit (tests/unit/rateLimit.test.ts).
 process.env.RATE_LIMIT_AUTH_PER_15_MIN = "10000";
 process.env.RATE_LIMIT_API_PER_MINUTE = "10000";
+// Step 4: dummy Paystack credentials. Tests never call Paystack: they inject a fake gateway.
+process.env.PAYSTACK_SECRET_KEY = "sk_test_dummy_key_for_tests";
+process.env.PAYSTACK_WEBHOOK_SECRET = "whsec_test_webhook_signing_secret";
+process.env.QR_SIGNING_SECRET = "qr-test-secret-that-is-32-chars-long!";

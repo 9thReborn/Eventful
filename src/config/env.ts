@@ -45,6 +45,31 @@ const EnvSchema = z.object({
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   RATE_LIMIT_API_PER_MINUTE: z.coerce.number().int().positive().default(100),
   RATE_LIMIT_AUTH_PER_15_MIN: z.coerce.number().int().positive().default(10),
+
+  // ---- Step 4: payments + tickets ----
+  PAYSTACK_SECRET_KEY: z
+    .string()
+    .regex(
+      /^sk_(test|live)_/,
+      "must be a Paystack secret key (sk_test_... or sk_live_...)",
+    ),
+  // Optional: when set, webhooks are verified with the newer `Paystack-Signature` header
+  // (timestamped, so old webhooks can't be replayed). Without it we fall back to the
+  // deprecated `X-Paystack-Signature`, which is keyed with the secret key.
+  PAYSTACK_WEBHOOK_SECRET: z
+    .union([
+      z.literal(""),
+      z.string().regex(/^whsec_/, "must start with whsec_"),
+    ])
+    .optional()
+    .transform((v) => v || undefined),
+  // Overridable so tests can point the client at a fake server; normally left as the default.
+  PAYSTACK_BASE_URL: z.url().default("https://api.paystack.co"),
+  // Signs the data inside each ticket's QR code (see lib/qr.ts). Separate from the JWT secret:
+  // one secret per purpose, so leaking or rotating one never affects the other.
+  QR_SIGNING_SECRET: z.string().min(32, "must be at least 32 characters"),
+  // Public address of this API: Paystack sends payers back here after checkout.
+  APP_BASE_URL: z.url().default("http://localhost:4000"),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

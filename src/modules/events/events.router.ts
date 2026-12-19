@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { authenticate, requireRole } from "../../middleware/auth";
 import * as events from "./events.controller";
+import { attendees } from "../tickets/tickets.controller";
 
 export const eventsRouter = Router();
 const creatorOnly = [authenticate, requireRole("creator")];
@@ -16,3 +17,6 @@ eventsRouter.get("/:idOrSlug", events.getOne);
 eventsRouter.post("/", ...creatorOnly, events.create);
 eventsRouter.patch("/:id", ...creatorOnly, events.update);
 eventsRouter.delete("/:id", ...creatorOnly, events.remove);
+
+// "Creators can see ... those that have applied to their events" (owner check in the service).
+eventsRouter.get("/:id/attendees", ...creatorOnly, attendees);

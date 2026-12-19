@@ -5,15 +5,29 @@ import { env } from "./config/env";
 import { healthRouter } from "./modules/health/health.router";
 import { authRouter } from "./modules/auth/auth.router";
 import { eventsRouter } from "./modules/events/events.router";
+import { createPaymentsRouter } from "./modules/payments/payments.router";
+import { paystackWebhook } from "./modules/payments/payments.webhook";
+import { ticketsRouter } from "./modules/tickets/tickets.router";
+import { PaystackClient, type PaymentGateway } from "./lib/paystack";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { createRateLimiter } from "./middleware/rateLimit";
 
+/** Things the app talks to that tests may want to swap out. */
+export interface AppDeps {
+  paymentGateway: PaymentGateway;
+}
+
 /**
  * A factory function, not a module-level `app` singleton: each call builds a fresh app.
- * Tests get a clean instance without opening a port, and later steps can pass dependencies in
- * (e.g. a fake Paystack client) without changing how the app is put together.
+ * Tests get a clean instance without opening a port, and can pass in fakes:
+ *   createApp({ paymentGateway: new FakeGateway() })
+ * `Partial<AppDeps>` makes every dependency optional; anything not given gets the real thing.
+ * This function is the "composition root": the one place where real implementations are chosen.
  */
-export function createApp(): Express {
+export function createApp(deps: Partial<AppDeps> = {}): Express {
+  const paymentGateway =
+    deps.paymentGateway ??
+    new PaystackClient(env.PAYSTACK_SECRET_KEY, env.PAYSTACK_BASE_URL);
   const app = express();
 
   // Behind Render's proxy, req.ip would be the proxy's address for every request. This tells
@@ -24,12 +38,20 @@ export function createApp(): Express {
   app.use(helmet()); // security headers; also removes X-Powered-By
   app.use(cors({ origin: env.CORS_ORIGIN }));
 
-  // NOTE for step 4: the Paystack webhook must be mounted ABOVE this line. Signature verification
-  // needs the exact raw bytes Paystack sent, and express.json() replaces them with a parsed object.
+  // The Paystack webhook goes BEFORE express.json() and the rate limiter:
+  //  - express.raw() keeps the exact bytes Paystack signed. express.json() would replace them
+  //    with a parsed object, and the signature could no longer be checked.
+  //  - Paystack's retries shouldn't use up the per-IP API budget (the signature is the gatekeeper).
+  app.post(
+    "/api/v1/payments/webhook",
+    express.raw({ type: "application/json", limit: "1mb" }),
+    paystackWebhook,
+  );
+
   app.use(express.json({ limit: "100kb" }));
 
-  app.use("/health", healthRouter);
-  
+  app.use("/health", healthRouter); // not rate limited: Render polls it
+
   // A broad limit on the whole API; the auth routes add a much stricter one of their own.
   // Created inside createApp, so each app (and each test) gets fresh counters.
   app.use(
@@ -42,6 +64,8 @@ export function createApp(): Express {
   );
   app.use("/api/v1/auth", authRouter);
   app.use("/api/v1/events", eventsRouter);
+  app.use("/api/v1/payments", createPaymentsRouter(paymentGateway));
+  app.use("/api/v1/tickets", ticketsRouter);
 
   app.use(notFound);
   app.use(errorHandler); // must be registered last

@@ -31,6 +31,9 @@ export class AppError extends Error {
   static conflict(message: string) {
     return new AppError(409, message, "CONFLICT");
   }
+  static badGateway(message = "Payment provider error, please try again") {
+    return new AppError(502, message, "BAD_GATEWAY");
+  }
   static tooManyRequests(
     message = "Too many requests, please try again later",
   ) {
