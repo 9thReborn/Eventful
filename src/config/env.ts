@@ -23,12 +23,28 @@ const EnvSchema = z.object({
       "must be a MongoDB connection string (mongodb:// or mongodb+srv://)",
     ),
   CORS_ORIGIN: z.string().default("*"),
+
+  // ---- Step 2: auth ----
   // HS256 is only as strong as its secret; 32+ chars rules out "secret" or "changeme".
   JWT_ACCESS_SECRET: z.string().min(32, "must be at least 32 characters"),
   // A number of seconds, not "15m": jsonwebtoken's `expiresIn` type only accepts a number or a
   // specific string-pattern type, so a plain `string` from process.env would not type-check.
   JWT_ACCESS_TTL_SECONDS: z.coerce.number().int().positive().default(900), // 15 minutes
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
+  // ---- Step 3: cache + rate limiting ----
+  // Optional: without it the app uses an in-memory cache (fine for tests and a single
+  // instance, but not shared between instances). Empty string counts as "not set", so a blank
+  // `REDIS_URL=` line in .env doesn't fail validation. rediss:// (TLS) works for Upstash.
+  REDIS_URL: z
+    .union([z.literal(""), z.url()])
+    .optional()
+    .transform((v) => v || undefined),
+  // How many reverse proxies sit in front of the app. Render has one, so set 1 there.
+  // Without it every request appears to come from the proxy's IP, and one rate-limit bucket
+  // would be shared by ALL users.
+  TRUST_PROXY: z.coerce.number().int().min(0).default(0),
+  RATE_LIMIT_API_PER_MINUTE: z.coerce.number().int().positive().default(100),
+  RATE_LIMIT_AUTH_PER_15_MIN: z.coerce.number().int().positive().default(10),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

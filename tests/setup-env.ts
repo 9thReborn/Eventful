@@ -3,3 +3,10 @@
 process.env.NODE_ENV = "test";
 process.env.MONGODB_URI = "mongodb://127.0.0.1:27017/eventful-test";
 process.env.JWT_ACCESS_SECRET = "test-secret-that-is-definitely-32-chars-long";
+// Tests always use the in-memory cache, even if your .env has a REDIS_URL. dotenv only fills
+// variables that are NOT already set, and an empty string counts as "set" (and as "no Redis").
+process.env.REDIS_URL = "";
+// High enough that the many auth calls in the tests never hit the limit. The limiter itself
+// is tested separately with a small limit (tests/unit/rateLimit.test.ts).
+process.env.RATE_LIMIT_AUTH_PER_15_MIN = "10000";
+process.env.RATE_LIMIT_API_PER_MINUTE = "10000";
