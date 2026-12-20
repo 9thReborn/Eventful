@@ -3,7 +3,7 @@
 **An event ticketing API, built with Node.js and TypeScript.** Creators publish events; eventees discover them, pay with Paystack, and get a signed QR ticket that's scanned at the door. Along the way: flexible reminders (email, WebSocket and an in-app inbox), share pages with link previews, and creator analytics.
 
 > ALT School Backend Engineering, semester exam project.
-> **Live API:** _add your Render URL here after deployment_ · **Design decisions:** [`DECISIONS.md`](DECISIONS.md) · **Postman:** [`docs/eventful.postman_collection.json`](docs/eventful.postman_collection.json)
+> **Live API:** https://eventful-api-70dd.onrender.com · **Design decisions:** [`DECISIONS.md`](DECISIONS.md) · **Postman:** [`docs/eventful.postman_collection.json`](docs/eventful.postman_collection.json)
 
 ---
 
