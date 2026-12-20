@@ -10,6 +10,12 @@ dotenv.config({ quiet: true });
  *     not `string | undefined` like raw process.env values.
  * New variables (JWT secrets, Paystack keys, Redis URL) get added here as each step needs them.
  */
+/** An optional string where an empty value (`KEY=` in .env) counts as "not set". */
+const optionalString = () =>
+  z
+    .string()
+    .optional()
+    .transform((v) => v || undefined);
 const EnvSchema = z.object({
   NODE_ENV: z
     .enum(["development", "test", "production"])
@@ -70,6 +76,19 @@ const EnvSchema = z.object({
   QR_SIGNING_SECRET: z.string().min(32, "must be at least 32 characters"),
   // Public address of this API: Paystack sends payers back here after checkout.
   APP_BASE_URL: z.url().default("http://localhost:4000"),
+  // ---- Step 6: notifications ----
+  // Email provider, chosen in lib/mailer.ts: Brevo's HTTPS API if BREVO_API_KEY is set (works on
+  // Render, which blocks outbound SMTP on the free tier), else SMTP if SMTP_HOST/USER/PASS are
+  // set (e.g. Ethereal for development), else emails are only printed to the console.
+  BREVO_API_KEY: optionalString(),
+  SMTP_HOST: optionalString(),
+  SMTP_PORT: z.coerce.number().int().positive().default(587),
+  SMTP_USER: optionalString(),
+  SMTP_PASS: optionalString(),
+  MAIL_FROM_EMAIL: z.email().default("no-reply@eventful.test"),
+  MAIL_FROM_NAME: z.string().default("Eventful"),
+  // How often the reminder worker looks for due reminders.
+  REMINDER_POLL_SECONDS: z.coerce.number().int().min(5).default(60),
 });
 
 export type Env = z.infer<typeof EnvSchema>;

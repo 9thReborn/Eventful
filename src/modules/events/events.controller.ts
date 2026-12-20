@@ -11,6 +11,7 @@ import {
   UpdateEventSchema,
 } from "./events.schemas";
 import * as eventsService from "./events.service";
+import { buildShareLinks, type ShareLinks } from "./share";
 
 export const list = validated({ query: ListEventsQuery }, async (req, res) => {
   const body: ApiSuccess<Paginated<EventDto>> = {
@@ -67,3 +68,13 @@ export const remove = validated({ params: EventIdParams }, async (req, res) => {
   await eventsService.deleteEvent(req.valid.params.id, getAuthUser(req).id);
   res.status(204).end();
 });
+
+/** Ready-made share links for any frontend (public: sharing isn't restricted to one role). */
+export const share = validated(
+  { params: EventLookupParams },
+  async (req, res) => {
+    const event = await eventsService.getEvent(req.valid.params.idOrSlug);
+    const body: ApiSuccess<ShareLinks> = { data: buildShareLinks(event) };
+    res.json(body);
+  },
+);

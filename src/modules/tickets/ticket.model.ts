@@ -28,6 +28,8 @@ const ticketSchema = new Schema(
     // Set by check-in (step 5). null = not yet used.
     scannedAt: { type: Date, default: null },
     scannedBy: { type: Schema.Types.ObjectId, ref: "User", default: null },
+    // The eventee opted out of the creator's default reminders (their own still apply).
+    muteCreatorReminders: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

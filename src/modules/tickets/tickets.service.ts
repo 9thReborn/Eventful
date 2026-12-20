@@ -9,6 +9,8 @@ import type { Paginated } from "../../types/api";
 import { AppError } from "../../utils/AppError";
 import { EventModel } from "../events/event.model";
 import { invalidateEvent } from "../events/events.service";
+import { syncCreatorReminders } from "../reminders/reminders.service";
+import { invalidateCreatorAnalytics } from "../analytics/analytics.service";
 import { UserModel } from "../users/user.model";
 import { TicketModel, type TicketDocument } from "./ticket.model";
 
@@ -84,6 +86,12 @@ export async function issueTicket(params: {
       pricePaidKobo: params.pricePaidKobo,
     });
     await invalidateEvent(event); // seatsLeft changed: refresh cached listings and the detail page
+    await invalidateCreatorAnalytics(event.creator.toString()); // tickets sold / revenue changed
+    // Schedule the creator's default reminders for this ticket holder. Best effort, OUTSIDE the
+    // seat logic: a reminder hiccup must never undo a ticket that was just paid for.
+    await syncCreatorReminders(ticket, event).catch((err: unknown) =>
+      console.error("Could not schedule reminders:", (err as Error).message),
+    );
     return toTicketDto(ticket, summary(event));
   } catch (err) {
     // The unique (event, user) index fired: they already hold a ticket. Give the seat back.
@@ -180,7 +188,6 @@ export async function listAttendees(
   };
 }
 
-
 /** What door staff need to see after a scan. */
 export type ScannedTicket = {
   ticketId: string;
@@ -227,8 +234,12 @@ export async function checkIn(params: {
   const ticket = await TicketModel.findById(parsed.ticketId);
   if (!ticket) return { kind: "not_found" }; // validly signed, but deleted since
 
-  const [event, user] = await Promise.all([EventModel.findById(ticket.event), UserModel.findById(ticket.user)]);
-  if (!event || event.creator.toString() !== params.creatorId) return { kind: "not_your_event" };
+  const [event, user] = await Promise.all([
+    EventModel.findById(ticket.event),
+    UserModel.findById(ticket.user),
+  ]);
+  if (!event || event.creator.toString() !== params.creatorId)
+    return { kind: "not_your_event" };
 
   // `| undefined` because Mongoose types a field with `default: null` as possibly missing too:
   // documents saved before the field existed won't have it.
@@ -251,8 +262,12 @@ export async function checkIn(params: {
   );
   if (!claimed) {
     const current = await TicketModel.findById(ticket._id);
-    return { kind: "already_checked_in", ticket: view(current?.scannedAt ?? null) };
+    return {
+      kind: "already_checked_in",
+      ticket: view(current?.scannedAt ?? null),
+    };
   }
+  await invalidateCreatorAnalytics(params.creatorId); // attendees changed
   return { kind: "checked_in", ticket: view(claimed.scannedAt) };
 }
 

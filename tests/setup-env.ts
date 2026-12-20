@@ -17,3 +17,6 @@ process.env.QR_SIGNING_SECRET = "qr-test-secret-that-is-32-chars-long!";
 // Step 5: pinned so QR/check-in URLs are the same on every machine. Without this, dotenv fills
 // it from your .env, and tests break every time your ngrok URL changes.
 process.env.APP_BASE_URL = "http://localhost:4000";
+// Step 6: tests never send real email; they inject fakes. Blank these so your .env can't leak in.
+process.env.BREVO_API_KEY = "";
+process.env.SMTP_HOST = "";

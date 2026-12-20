@@ -3,6 +3,10 @@ import { bumpVersion, cached, invalidate, readVersion } from "../../lib/cache";
 import type { Paginated } from "../../types/api";
 import { AppError } from "../../utils/AppError";
 import {
+  onEventOffsetsChanged,
+  onEventRescheduled,
+} from "../reminders/reminders.service";
+import {
   EventModel,
   toEventDto,
   type EventDocument,
@@ -41,8 +45,13 @@ const OBJECT_ID = /^[a-f\d]{24}$/i;
  * Clear everything a changed event could appear in: its detail page and every listing.
  * Exported because selling a ticket changes `seatsLeft`, so the payments module calls it too.
  */
-export async function invalidateEvent(event: Pick<EventDocument, "_id" | "slug">): Promise<void> {
-  await invalidate([keys.detail(event._id.toString()), keys.detail(event.slug)]);
+export async function invalidateEvent(
+  event: Pick<EventDocument, "_id" | "slug">,
+): Promise<void> {
+  await invalidate([
+    keys.detail(event._id.toString()),
+    keys.detail(event.slug),
+  ]);
   await bumpVersion(keys.listVersion);
 }
 
@@ -138,6 +147,10 @@ export async function updateEvent(
   event.set(input);
   await event.save();
   await invalidateEvent(event);
+
+  // Keep ticket holders' reminders in step with the event.
+  if (input.startsAt) await onEventRescheduled(event._id, event.startsAt);
+  if (input.reminderOffsetsMinutes) await onEventOffsetsChanged(event);
   return toEventDto(event);
 }
 

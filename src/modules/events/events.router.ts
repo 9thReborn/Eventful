@@ -13,6 +13,7 @@ eventsRouter.get("/", events.list);
 // order, and "/:idOrSlug" would otherwise match "mine" as a slug and return 404.
 eventsRouter.get("/mine", ...creatorOnly, events.mine);
 eventsRouter.get("/:idOrSlug", events.getOne);
+eventsRouter.get("/:idOrSlug/share", events.share); // public: share links for creators and eventees
 
 eventsRouter.post("/", ...creatorOnly, events.create);
 eventsRouter.patch("/:id", ...creatorOnly, events.update);

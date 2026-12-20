@@ -9,6 +9,9 @@ import { eventsRouter } from "./modules/events/events.router";
 import { createPaymentsRouter } from "./modules/payments/payments.router";
 import { paystackWebhook } from "./modules/payments/payments.webhook";
 import { ticketsRouter } from "./modules/tickets/tickets.router";
+import { notificationsRouter } from "./modules/notifications/notifications.router";
+import { analyticsRouter } from "./modules/analytics/analytics.router";
+import { sharePage } from "./modules/events/share";
 import { PaystackClient, type PaymentGateway } from "./lib/paystack";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { createRateLimiter } from "./middleware/rateLimit";
@@ -67,6 +70,8 @@ export function createApp(deps: Partial<AppDeps> = {}): Express {
   app.get("/checkin", (_req, res) =>
     res.sendFile(path.join(publicDir, "checkin.html")),
   );
+  // Public share page for an event, with Open Graph tags for link previews (step 8).
+  app.get("/e/:slug", sharePage);
   app.use(express.static(publicDir, { index: false }));
 
   // A broad limit on the whole API; the auth routes add a much stricter one of their own.
@@ -83,6 +88,8 @@ export function createApp(deps: Partial<AppDeps> = {}): Express {
   app.use("/api/v1/events", eventsRouter);
   app.use("/api/v1/payments", createPaymentsRouter(paymentGateway));
   app.use("/api/v1/tickets", ticketsRouter);
+  app.use("/api/v1/notifications", notificationsRouter);
+  app.use("/api/v1/analytics", analyticsRouter);
 
   app.use(notFound);
   app.use(errorHandler); // must be registered last

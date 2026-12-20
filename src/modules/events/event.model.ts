@@ -4,6 +4,7 @@ import {
   type HydratedDocument,
   type InferSchemaType,
 } from "mongoose";
+import { env } from "../../config/env";
 
 export const EVENT_CATEGORIES = [
   "concert",
@@ -83,6 +84,8 @@ export type EventDto = {
   seatsLeft: number;
   isSoldOut: boolean;
   slug: string;
+  /** Public page for this event, with link previews: what creators and eventees share. */
+  shareUrl: string;
   coverImageUrl: string | null;
   reminderOffsetsMinutes: number[];
   createdAt: string;
@@ -107,9 +110,15 @@ export function toEventDto(e: EventDocument): EventDto {
     seatsLeft,
     isSoldOut: seatsLeft === 0,
     slug: e.slug,
+    shareUrl: eventShareUrl(e.slug),
     coverImageUrl: e.coverImageUrl ?? null,
     reminderOffsetsMinutes: [...e.reminderOffsetsMinutes],
     createdAt: e.createdAt.toISOString(),
     updatedAt: e.updatedAt.toISOString(),
   };
+}
+
+/** The public, shareable address of an event: APP_BASE_URL/e/<slug>. */
+export function eventShareUrl(slug: string): string {
+  return new URL(`/e/${encodeURIComponent(slug)}`, env.APP_BASE_URL).toString();
 }

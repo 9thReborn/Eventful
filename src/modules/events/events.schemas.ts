@@ -33,7 +33,12 @@ const EventFields = z.object({
   endsAt: IsoDateTime.nullable().optional(),
   priceKobo: z.number().int("must be a whole number of kobo").min(0),
   capacity: z.number().int().min(1).max(1_000_000),
-  coverImageUrl: z.url().nullable().optional(),
+  // http(s) only: `javascript:alert(1)` is a syntactically valid URL, and escaping can't help
+  // when the danger is the scheme itself. This URL is placed in the public share page's HTML.
+  coverImageUrl: z
+    .url({ protocol: /^https?$/ })
+    .nullable()
+    .optional(),
   reminderOffsetsMinutes: ReminderOffsets.optional(),
 });
 
