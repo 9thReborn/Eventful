@@ -21,7 +21,10 @@ describe("loadEnv", () => {
 
   it("accepts mongodb+srv URIs (Atlas)", () => {
     expect(() =>
-      loadEnv({ ...required, MONGODB_URI: "mongodb+srv://user:pw@cluster.example.net/db" }),
+      loadEnv({
+        ...required,
+        MONGODB_URI: "mongodb+srv://user:pw@cluster.example.net/db",
+      }),
     ).not.toThrow();
   });
 
@@ -39,6 +42,21 @@ describe("loadEnv", () => {
     expect(() =>
       loadEnv({ ...required, PAYSTACK_SECRET_KEY: "pk_test_abc" }),
     ).toThrow(/Paystack secret key/);
+  });
+
+  it("uses Render's RENDER_EXTERNAL_URL as APP_BASE_URL unless APP_BASE_URL is set", () => {
+    const onRender = {
+      ...required,
+      RENDER_EXTERNAL_URL: "https://eventful-api.onrender.com",
+    };
+    expect(loadEnv(onRender).APP_BASE_URL).toBe(
+      "https://eventful-api.onrender.com",
+    );
+    expect(
+      loadEnv({ ...onRender, APP_BASE_URL: "https://events.example.com" })
+        .APP_BASE_URL,
+    ).toBe("https://events.example.com");
+    expect(loadEnv(required).APP_BASE_URL).toBe("http://localhost:4000");
   });
 
   it("rejects a JWT secret that is too short to be safe", () => {
