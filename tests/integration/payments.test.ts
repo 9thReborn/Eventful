@@ -14,6 +14,14 @@ import {
 
 useTestDatabase();
 
+// These tests deliberately send bad and duplicate webhooks, which the app logs. Silence those
+// expected logs so a passing run stays readable (real failures still show in Jest's report).
+beforeAll(() => {
+  jest.spyOn(console, "log").mockImplementation(() => {});
+  jest.spyOn(console, "warn").mockImplementation(() => {});
+});
+afterAll(() => jest.restoreAllMocks());
+
 const gateway = new FakeGateway();
 const app = createApp({ paymentGateway: gateway }); // dependency injection: no real Paystack calls
 const WEBHOOK_SECRET = process.env.PAYSTACK_WEBHOOK_SECRET as string;

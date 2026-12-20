@@ -8,6 +8,13 @@ const app = createApp();
 const inDays = (d: number) =>
   new Date(Date.now() + d * 86_400_000).toISOString();
 
+/**
+ * Collapses runs of whitespace to one space. HTML whitespace between attributes and tags doesn't
+ * change what browsers or link-preview crawlers see, so tests shouldn't depend on it (e.g. if
+ * a formatter re-wraps the template).
+ */
+const squash = (text: string) => text.replace(/\s+/g, " ");
+
 async function createEvent(overrides: object = {}) {
   const creator = await registerUser(app, "creator");
   const res = await request(app)
@@ -36,20 +43,21 @@ describe("share page GET /e/:slug", () => {
     const res = await request(app).get(`/e/${event.slug}`);
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toMatch(/text\/html/);
-    expect(res.text).toContain(
+    const page = squash(res.text);
+    expect(page).toContain(
       '<meta property="og:title" content="Lagos Jazz Night" />',
     );
-    expect(res.text).toContain(
+    expect(page).toContain(
       `<meta property="og:url" content="${event.shareUrl}" />`,
     );
-    expect(res.text).toContain(
+    expect(page).toContain(
       '<meta property="og:image" content="https://images.example.com/jazz.jpg" />',
     );
-    expect(res.text).toContain(
+    expect(page).toContain(
       '<meta name="twitter:card" content="summary_large_image" />',
     );
-    expect(res.text).toMatch(/2,500/); // price in naira
-    expect(res.text).toContain('<script src="/share.js"></script>');
+    expect(page).toMatch(/2,500/); // price in naira
+    expect(page).toContain('<script src="/share.js"></script>');
   });
 
   it("escapes a malicious title everywhere (no XSS)", async () => {

@@ -13,11 +13,12 @@ describe("html`` tagged template", () => {
 
   it("inserts nested html`` and raw() as-is, renders arrays, and skips null/false", () => {
     const items = ["a&b", "c"].map((x) => html`<li>${x}</li>`);
-    const out = html`<ul>
-        ${items}
-      </ul>
-      ${false}${null}${raw("<hr>")}`.toString();
-    expect(out).toBe("<ul><li>a&amp;b</li><li>c</li></ul><hr>");
+    // prettier-ignore
+    const out = html`<ul>${items}</ul>${false}${null}${raw("<hr>")}`.toString();
+    // Whitespace between tags is ignored, so a formatter re-wrapping the template can't break this.
+    expect(out.replace(/>\s+</g, "><").trim()).toBe(
+      "<ul><li>a&amp;b</li><li>c</li></ul><hr>",
+    );
   });
 
   it("does not trust a plain string that merely looks like markup", () => {
