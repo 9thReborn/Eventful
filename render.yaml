@@ -1,0 +1,53 @@
+# Render Blueprint: creates the API and its Redis-compatible cache in one go.
+# Render > New > Blueprint > pick this repo. Secrets marked `sync: false` are asked for in the
+# dashboard and never stored in git.
+services:
+  - type: web
+    name: eventful-api
+    runtime: node
+    plan: free
+    region: frankfurt            # closest Render region to Lagos; put the Atlas cluster in Frankfurt too
+    # --include=dev: TypeScript and the @types packages are devDependencies, and NODE_ENV=production
+    # (below) would otherwise make npm skip them, so the build would fail.
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /health     # Render waits for 200 here before switching traffic to a new deploy
+    autoDeploy: true             # every push to the branch redeploys
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      # mongodb-memory-server is a test-only devDependency; don't download its ~100 MB MongoDB
+      # binary during production builds.
+      - key: MONGOMS_DISABLE_POSTINSTALL
+        value: "1"
+      - key: TRUST_PROXY         # Render puts one proxy in front of the app
+        value: "1"
+      - key: MONGODB_URI         # Atlas connection string, ending in /eventful?...
+        sync: false
+      - key: JWT_ACCESS_SECRET   # Render generates a random 256-bit value
+        generateValue: true
+      - key: QR_SIGNING_SECRET   # a separate random value: one secret per purpose
+        generateValue: true
+      - key: PAYSTACK_SECRET_KEY # sk_test_...
+        sync: false
+      - key: PAYSTACK_WEBHOOK_SECRET # whsec_...
+        sync: false
+      - key: BREVO_API_KEY       # free instances block SMTP ports, so email goes over Brevo's HTTPS API
+        sync: false
+      - key: MAIL_FROM_EMAIL     # must be a sender verified in Brevo
+        sync: false
+      - key: REDIS_URL           # wired automatically to the Key Value instance below (internal URL)
+        fromService:
+          type: keyvalue
+          name: eventful-cache
+          property: connectionString
+      # APP_BASE_URL isn't needed: the app falls back to Render's RENDER_EXTERNAL_URL.
+
+  - type: keyvalue
+    name: eventful-cache
+    plan: free                   # 25 MB, in memory only: fine for a cache and rate-limit counters
+    region: frankfurt            # same region, so the API can use the private internal URL
+    maxmemoryPolicy: allkeys-lru # when full, evict the least recently used keys (right for a cache)
+    ipAllowList: []              # no access from the internet; only Render services in the region
