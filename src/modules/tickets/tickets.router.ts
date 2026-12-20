@@ -16,3 +16,6 @@ ticketsRouter.get(
   requireRole("eventee"),
   controller.qr,
 );
+
+// Door check-in: the event's creator scans a ticket (ownership checked in the service).
+ticketsRouter.post("/check-in", authenticate, requireRole("creator"), controller.checkIn);

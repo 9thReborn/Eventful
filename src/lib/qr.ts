@@ -42,6 +42,32 @@ export function parseTicketCode(code: string): TicketCodeCheck {
   return valid ? { ok: true, ticketId } : { ok: false };
 }
 
+/**
+ * What the QR actually holds: a link to the check-in page with the signed code in the query
+ * string. Any phone camera opens a link, so door staff need no special app. The URL is only
+ * a wrapper: security still comes from the signature inside `code` plus the server's checks,
+ * and a stranger who scans it just gets a page asking for the event creator's login.
+ */
+export function ticketCheckinUrl(code: string): string {
+  const url = new URL("/checkin", env.APP_BASE_URL);
+  url.searchParams.set("code", code);
+  return url.toString();
+}
+
+/**
+ * Accepts what a scanner might hand us: the bare code ("EVT1....") or the whole check-in URL.
+ * Returns the bare code, or null if there's nothing usable.
+ */
+export function extractTicketCode(input: string): string | null {
+  const text = input.trim();
+  if (!/^https?:\/\//i.test(text)) return text || null;
+  try {
+    return new URL(text).searchParams.get("code");
+  } catch {
+    return null;
+  }
+}
+
 /** Renders the code as a PNG. Generated on request, never stored. */
 export function ticketQrPng(code: string): Promise<Buffer> {
   // Error correction "M" survives ~15% damage (a scratched screen, a bad print).

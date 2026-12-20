@@ -14,3 +14,6 @@ process.env.RATE_LIMIT_API_PER_MINUTE = "10000";
 process.env.PAYSTACK_SECRET_KEY = "sk_test_dummy_key_for_tests";
 process.env.PAYSTACK_WEBHOOK_SECRET = "whsec_test_webhook_signing_secret";
 process.env.QR_SIGNING_SECRET = "qr-test-secret-that-is-32-chars-long!";
+// Step 5: pinned so QR/check-in URLs are the same on every machine. Without this, dotenv fills
+// it from your .env, and tests break every time your ngrok URL changes.
+process.env.APP_BASE_URL = "http://localhost:4000";

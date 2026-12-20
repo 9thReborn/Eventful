@@ -1,3 +1,4 @@
+import path from "node:path";
 import express, { type Express } from "express";
 import cors from "cors";
 import helmet from "helmet";
@@ -35,7 +36,15 @@ export function createApp(deps: Partial<AppDeps> = {}): Express {
   // rate limiter counts by) is the real client. 0 locally, 1 on Render.
   app.set("trust proxy", env.TRUST_PROXY);
 
-  app.use(helmet()); // security headers; also removes X-Powered-By
+  app.use(
+    helmet({
+      // Helmet's default Content-Security-Policy forces every request to HTTPS
+      // (upgrade-insecure-requests). That breaks the check-in page when opened over plain http
+      // on a phone on your Wi-Fi (http://192.168.x.x:4000). Everything else stays at the
+      // default, including "scripts only from this origin" (why checkin.js is a separate file).
+      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+    }),
+  ); // security headers; also removes X-Powered-By
   app.use(cors({ origin: env.CORS_ORIGIN }));
 
   // The Paystack webhook goes BEFORE express.json() and the rate limiter:
@@ -51,6 +60,14 @@ export function createApp(deps: Partial<AppDeps> = {}): Express {
   app.use(express.json({ limit: "100kb" }));
 
   app.use("/health", healthRouter); // not rate limited: Render polls it
+
+  // Static pages: the door check-in page that ticket QR codes link to. `public/` sits next to
+  // `src/` and `dist/`, so "one folder up from this file" finds it in both dev and production.
+  const publicDir = path.resolve(__dirname, "..", "public");
+  app.get("/checkin", (_req, res) =>
+    res.sendFile(path.join(publicDir, "checkin.html")),
+  );
+  app.use(express.static(publicDir, { index: false }));
 
   // A broad limit on the whole API; the auth routes add a much stricter one of their own.
   // Created inside createApp, so each app (and each test) gets fresh counters.

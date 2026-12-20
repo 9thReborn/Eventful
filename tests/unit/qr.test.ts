@@ -1,6 +1,8 @@
 import {
   createTicketCode,
+  extractTicketCode,
   parseTicketCode,
+  ticketCheckinUrl,
   ticketQrPng,
 } from "../../src/lib/qr";
 
@@ -31,6 +33,17 @@ describe("ticket QR codes", () => {
     ]) {
       expect(parseTicketCode(junk)).toEqual({ ok: false });
     }
+  });
+
+  it("wraps the code in a check-in URL (what the QR holds), and gets it back out", () => {
+    const code = createTicketCode(ticketId);
+    const url = ticketCheckinUrl(code);
+   expect(url).toBe(
+     `http://localhost:4000/checkin?code=${encodeURIComponent(code)}`,
+   );
+    expect(extractTicketCode(url)).toBe(code); // scanned URL
+    expect(extractTicketCode(`  ${code} `)).toBe(code); // pasted bare code
+    expect(extractTicketCode("https://example.com/no-code-here")).toBeNull();
   });
 
   it("renders a PNG image", async () => {

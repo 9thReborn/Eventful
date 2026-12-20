@@ -1,5 +1,10 @@
 import type { Types } from "mongoose";
-import { createTicketCode, ticketQrPng } from "../../lib/qr";
+import {
+  createTicketCode,
+  extractTicketCode,
+  parseTicketCode,
+  ticketQrPng,
+} from "../../lib/qr";
 import type { Paginated } from "../../types/api";
 import { AppError } from "../../utils/AppError";
 import { EventModel } from "../events/event.model";
@@ -173,6 +178,82 @@ export async function listAttendees(
     items,
     meta: { page: 1, limit: items.length, total: items.length, totalPages: 1 },
   };
+}
+
+
+/** What door staff need to see after a scan. */
+export type ScannedTicket = {
+  ticketId: string;
+  attendeeName: string;
+  eventId: string;
+  eventTitle: string;
+  scannedAt: string | null;
+};
+
+/**
+ * Every possible result of scanning a code at the door. The controller maps each `kind` to an
+ * HTTP response with an exhaustive switch, as with payments.
+ */
+export type CheckInResult =
+  | { kind: "checked_in"; ticket: ScannedTicket }
+  | { kind: "already_checked_in"; ticket: ScannedTicket }
+  | { kind: "wrong_event"; ticket: ScannedTicket }
+  | { kind: "not_your_event" }
+  | { kind: "invalid_code" }
+  | { kind: "not_found" };
+
+/**
+ * Checks a ticket in, at most once.
+ *
+ * Order of checks:
+ *  1. Signature: forged or edited codes are rejected without touching the database.
+ *  2. Ownership: only the event's creator can check people in. Strangers learn nothing about
+ *     the ticket, not even whose it is.
+ *  3. Optional event lock: if staff picked "the event at this door", a valid ticket for a
+ *     DIFFERENT event (even one of yours) is refused.
+ *  4. Atomic "scan once": `scannedAt: null` in the filter and $set in the same operation.
+ *     Two staff scanning the same ticket at the same instant: exactly one succeeds. (The same
+ *     claim pattern as refresh tokens and payments.)
+ */
+export async function checkIn(params: {
+  input: string;
+  creatorId: string;
+  eventId?: string | undefined;
+}): Promise<CheckInResult> {
+  const code = extractTicketCode(params.input);
+  const parsed = code ? parseTicketCode(code) : { ok: false as const };
+  if (!parsed.ok) return { kind: "invalid_code" };
+
+  const ticket = await TicketModel.findById(parsed.ticketId);
+  if (!ticket) return { kind: "not_found" }; // validly signed, but deleted since
+
+  const [event, user] = await Promise.all([EventModel.findById(ticket.event), UserModel.findById(ticket.user)]);
+  if (!event || event.creator.toString() !== params.creatorId) return { kind: "not_your_event" };
+
+  // `| undefined` because Mongoose types a field with `default: null` as possibly missing too:
+  // documents saved before the field existed won't have it.
+  const view = (scannedAt: Date | null | undefined): ScannedTicket => ({
+    ticketId: ticket._id.toString(),
+    attendeeName: user?.name ?? "(deleted user)",
+    eventId: event._id.toString(),
+    eventTitle: event.title,
+    scannedAt: scannedAt?.toISOString() ?? null,
+  });
+
+  if (params.eventId && params.eventId !== event._id.toString()) {
+    return { kind: "wrong_event", ticket: view(ticket.scannedAt) };
+  }
+
+  const claimed = await TicketModel.findOneAndUpdate(
+    { _id: ticket._id, scannedAt: null },
+    { $set: { scannedAt: new Date(), scannedBy: params.creatorId } },
+    { returnDocument: "after" },
+  );
+  if (!claimed) {
+    const current = await TicketModel.findById(ticket._id);
+    return { kind: "already_checked_in", ticket: view(current?.scannedAt ?? null) };
+  }
+  return { kind: "checked_in", ticket: view(claimed.scannedAt) };
 }
 
 function summary(e: {

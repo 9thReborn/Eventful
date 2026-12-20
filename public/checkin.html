@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eventful · Door check-in</title>
+  <style>
+    :root { --ok: #137333; --bad: #b3261e; --warn: #9a6700; --ink: #1d1d1f; --muted: #6b6b70; --line: #e3e3e6; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 16px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: #f6f6f7; }
+    main { max-width: 440px; margin: 0 auto; padding: 20px 16px 40px; }
+    h1 { font-size: 20px; margin: 4px 0 16px; }
+    .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-bottom: 14px; }
+    label { display: block; font-size: 14px; color: var(--muted); margin: 10px 0 4px; }
+    input, select, button { width: 100%; font: inherit; padding: 11px 12px; border-radius: 8px; border: 1px solid var(--line); }
+    button { background: var(--ink); color: #fff; border: 0; margin-top: 12px; cursor: pointer; }
+    button.secondary { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 14px; color: var(--muted); }
+    .row button { width: auto; margin: 0; padding: 6px 10px; }
+    #result { text-align: center; padding: 26px 16px; }
+    #result .big { font-size: 34px; font-weight: 700; margin-bottom: 6px; }
+    #result .name { font-size: 22px; font-weight: 600; }
+    #result .meta { color: var(--muted); margin-top: 6px; }
+    #result.ok { border-color: var(--ok); background: #e9f6ec; } #result.ok .big { color: var(--ok); }
+    #result.bad { border-color: var(--bad); background: #fcebea; } #result.bad .big { color: var(--bad); }
+    #result.warn { border-color: var(--warn); background: #fff6e0; } #result.warn .big { color: var(--warn); }
+    .error { color: var(--bad); font-size: 14px; margin-top: 8px; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Eventful · Door check-in</h1>
+
+    <!-- Shown when not signed in as a creator -->
+    <section id="login" class="card" hidden>
+      <p style="margin-top:0">Sign in with the <strong>event creator's</strong> account to check tickets in.</p>
+      <form id="login-form">
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="username" required />
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <button type="submit">Sign in</button>
+        <div id="login-error" class="error" hidden></div>
+      </form>
+    </section>
+
+    <!-- Shown when signed in -->
+    <section id="app" hidden>
+      <div id="result" class="card" hidden aria-live="polite"></div>
+
+      <div class="card">
+        <div class="row"><span id="who"></span><button id="logout" class="secondary" type="button">Sign out</button></div>
+        <label for="event-lock">Checking in for</label>
+        <select id="event-lock"><option value="">Any of my events</option></select>
+        <label for="manual-code">Or paste a ticket code / link</label>
+        <form id="manual-form">
+          <input id="manual-code" placeholder="EVT1.… or https://…/checkin?code=…" />
+          <button type="submit">Check in</button>
+        </form>
+      </div>
+      <p class="row" style="justify-content:center">Scan the next ticket with your phone camera.</p>
+    </section>
+  </main>
+  <script src="/checkin.js"></script>
+</body>
+</html>
