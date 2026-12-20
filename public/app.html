@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Eventful</title>
+  <link rel="icon" href="data:," /> <!-- no favicon file: stops the browser requesting /favicon.ico -->
+  <link rel="stylesheet" href="/app.css" />
+</head>
+<body>
+  <header class="topbar">
+    <a href="#/" class="brand">🎟️ Eventful</a>
+    <nav id="nav"></nav>
+  </header>
+  <main id="view" aria-live="polite"></main>
+  <footer class="foot">
+    <a href="/docs" target="_blank" rel="noopener">API docs</a> · <a href="/checkin">Door check-in</a>
+  </footer>
+  <!-- Served by the Socket.IO server for live notifications (absent in tests; app.js copes). -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/app.js"></script>
+</body>
+</html>

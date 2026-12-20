@@ -6,7 +6,7 @@ import { ObjectIdString } from "../events/events.schemas";
 import * as analytics from "./analytics.service";
 
 /** IANA timezone names ("Africa/Lagos", "Europe/London"), checked against what Node supports. */
-const TimeZone = z
+export const TimeZone = z
   .string()
   .default("Africa/Lagos")
   .refine(

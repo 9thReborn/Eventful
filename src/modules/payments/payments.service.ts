@@ -107,8 +107,9 @@ export async function checkout(
       email: user.email,
       amountKobo: payment.amountKobo,
       reference: payment.reference,
-      // Paystack sends the payer back here with ?reference=... appended.
-      callbackUrl: `${env.APP_BASE_URL}/api/v1/payments/verify`,
+      // Paystack sends the payer back here with ?reference=... appended. The web app's payment
+      // page calls GET /api/v1/payments/verify and shows the ticket.
+      callbackUrl: `${env.APP_BASE_URL}/app/payment`,
       // Tags the transaction as ours: the test account is shared with other apps.
       metadata: {
         app: "eventful",

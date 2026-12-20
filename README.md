@@ -3,7 +3,7 @@
 **An event ticketing API, built with Node.js and TypeScript.** Creators publish events; eventees discover them, pay with Paystack, and get a signed QR ticket that's scanned at the door. Along the way: flexible reminders (email, WebSocket and an in-app inbox), share pages with link previews, and creator analytics.
 
 > ALT School Backend Engineering, semester exam project.
-> **Live API:** https://eventful-api-70dd.onrender.com · **Design decisions:** [`DECISIONS.md`](DECISIONS.md) · **Postman:** [`docs/eventful.postman_collection.json`](docs/eventful.postman_collection.json)
+> **Live API:** _add your Render URL here after deployment_ (see [Deployment](#deployment-render--mongodb-atlas)) · **Web app:** `/app` · **Swagger UI:** `/docs` · **Design decisions:** [`DECISIONS.md`](DECISIONS.md) · **Postman:** [`docs/eventful.postman_collection.json`](docs/eventful.postman_collection.json)
 
 ---
 
@@ -18,9 +18,18 @@
 | **Analytics**: attendees, tickets bought, eventees scanned, all-time and per event | `/analytics/overview` gives all-time totals, `/analytics/events` one row per event (including events with no sales), and `/analytics/events/:id` adds daily sales and hourly check-ins. |
 | **Payments** with Paystack; creators see payment details | Paystack checkout with webhook signature verification and a callback fallback. Fulfilment is idempotent and seat reservation never oversells. `/payments` gives creators a filterable list with totals. |
 | Cache layer ("don't always hit the DB") | Redis cache-aside behind a `Cache` interface, with versioned keys for O(1) invalidation. It falls back to MongoDB if Redis is down. |
-| Unit & integration tests | **131 tests in 21 suites** (Jest, Supertest, an in-memory MongoDB, real Socket.IO clients). |
+| Unit & integration tests | **135 tests in 22 suites** (Jest, Supertest, an in-memory MongoDB, real Socket.IO clients). |
 | Rate limiting | 100 requests/min per IP across the API, and 10 per 15 min on login, register and refresh, stored in Redis. |
-| API docs (Postman or Swagger) | A Postman collection (34 requests that pass ids and tokens between each other), plus this README. |
+| API docs (Postman or Swagger) | **Both.** Swagger UI at `/docs`, with an OpenAPI 3 spec (`/openapi.json`) **generated from the Zod validation schemas** so it can't drift; and a Postman collection of 34 requests that pass ids and tokens between each other. |
+
+## Web app
+
+A small single-page client at **`/app`** (the bare domain redirects there), written in plain HTML and JavaScript with no build step:
+
+- **Eventees:** browse and filter events, buy a ticket (paid tickets go through Paystack and come back to `/app/payment`), see ticket QR codes, manage reminders (add, remove, mute the organiser's), and get live notifications through Socket.IO.
+- **Creators:** a dashboard with analytics and per-event stats, a create-event form (prices in naira, converted to kobo), attendee lists, and links to the door check-in page and each event's share page.
+
+Every value from the API is inserted with `textContent`, never as HTML, so event titles and descriptions can't inject scripts (checked in a headless browser with an `<img onerror>` title).
 
 ## Tech stack
 
@@ -47,10 +56,11 @@ src/
   lib/                   # infrastructure behind interfaces: cache, redis, paystack, mailer,
                          # realtime, qr, html (safe templating), password, db
   middleware/            # authenticate/requireRole, validated(), rateLimit, errorHandler
+  docs/openapi.ts        # OpenAPI spec generated from the Zod schemas (served at /docs)
   modules/<feature>/     # model, schemas, service, controller, router per feature:
     auth/ users/ events/ payments/ tickets/ reminders/ notifications/ analytics/ health/
   types/                 # API response shapes; `req.user` via declaration merging
-public/                  # check-in page + share page scripts
+public/                  # web app (app.html/js/css), check-in page, share page script
 tests/{unit,integration,helpers}/
 docs/                    # Postman collection
 ```
@@ -103,6 +113,17 @@ The app **refuses to start** with a readable list of problems if a required vari
 3. Import the Postman collection, set `baseUrl`, and run it top to bottom. Open the printed `authorizationUrl` and pay with a Paystack test card.
 4. Fetch the ticket's QR code, scan it with a phone, and sign in on the check-in page as the creator.
 
+## Deployment (Render + MongoDB Atlas)
+
+`render.yaml` is a Render Blueprint that creates the API (**free web service**) and a **free Key Value** instance (Redis-compatible, used for the cache and rate limiting), both in Frankfurt.
+
+1. **Atlas:** create a free M0 cluster (AWS, Frankfurt `eu-central-1`) and a database user. In *Network Access*, allow `0.0.0.0/0`: Render's free tier has no fixed outbound IPs, so the strong database password is the protection. Copy the connection string and add the database name: `…mongodb.net/eventful?retryWrites=true&w=majority`.
+2. **Render:** *New → Blueprint*, pick this repository, then fill in the secrets it asks for (`MONGODB_URI`, `PAYSTACK_SECRET_KEY`, `PAYSTACK_WEBHOOK_SECRET`, `BREVO_API_KEY`, `MAIL_FROM_EMAIL`). The JWT and QR secrets are generated by Render. `APP_BASE_URL` defaults to the service's `RENDER_EXTERNAL_URL`.
+3. **Paystack:** set the test webhook URL to `https://<service>.onrender.com/api/v1/payments/webhook`.
+4. **Smoke test:** `GET /health` should show `"database":"connected","cache":"redis"`. Then run the Postman collection with `baseUrl` set to the Render URL.
+
+**Free-tier notes:** the web service sleeps when idle and takes a little while to wake on the next request. Reminders due while it sleeps are sent late on wake (late reminders are still delivered unless the event has started), and Paystack retries any webhook that hits a cold start. To keep reminders punctual, ping `/health` every 10 minutes with a free uptime monitor. Outbound SMTP is blocked on free instances, which is why production email uses Brevo's HTTPS API.
+
 ## API overview
 
 All JSON responses are `{ "data": … }` on success, or `{ "error": { "code", "message", "details?" } }` on failure. Money is in **kobo** (`250000` = ₦2,500). Dates are ISO-8601 with a timezone. 🔓 public · 🎟️ eventee · 🎤 creator · 👤 any logged-in user.
@@ -134,9 +155,11 @@ All JSON responses are `{ "data": … }` on success, or `{ "error": { "code", "m
 | `GET /` · `PATCH /:id/read` | 👤 | In-app inbox |
 | **Analytics** `/api/v1/analytics` | | |
 | `GET /overview` · `GET /events` · `GET /events/:id?tz=` | 🎤 | All-time totals / per event / one event with daily sales and hourly check-ins |
-| **Pages** | | |
+| **Pages & docs** | | |
+| `GET /app` | 🔓 | Web app (`/` redirects here; `/app/payment` is Paystack's return page) |
 | `GET /e/:slug` | 🔓 | Share page with link previews |
 | `GET /checkin?code=` | 🔓 | Door check-in page (asks the creator to sign in) |
+| `GET /docs` · `GET /openapi.json` | 🔓 | Swagger UI / the generated OpenAPI 3 spec |
 
 **WebSocket:** `io(APP_BASE_URL, { auth: { token: accessToken } })`, then listen for `"notification"`.
 
@@ -156,7 +179,7 @@ sequenceDiagram
     P->>A: POST /payments/webhook (signed)
     A->>A: verify signature, fulfil()
   and redirect
-    P-->>E: redirect to /payments/verify?reference=
+    P-->>E: redirect to /app/payment?reference=
     E->>A: GET /payments/verify
     A->>P: verify(reference)
     A->>A: fulfil()
@@ -206,4 +229,4 @@ Forcing untested major versions into the test runner is a greater risk than a pa
 - **No multi-document transactions.** A standalone local MongoDB doesn't support them. Atomic single-document updates and unique indexes cover the races, but a crash in the middle of fulfilment would need manual repair. On Atlas (a replica set), transactions would close that gap.
 - **Socket.IO runs on a single instance.** Scaling out needs the Socket.IO Redis adapter.
 - **Refunds and creator payouts are out of scope.** Payments that couldn't become tickets are flagged with `needsRefund`.
-- **There's no web front end** beyond the check-in and share pages. The API is designed to be consumed by one.
+- **The web app is deliberately minimal** (plain JavaScript, no framework or build step). The API is the main deliverable, and any front end can consume it.

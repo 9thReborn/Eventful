@@ -12,6 +12,8 @@ import { ticketsRouter } from "./modules/tickets/tickets.router";
 import { notificationsRouter } from "./modules/notifications/notifications.router";
 import { analyticsRouter } from "./modules/analytics/analytics.router";
 import { sharePage } from "./modules/events/share";
+import swaggerUi from "swagger-ui-express";
+import { buildOpenApiSpec } from "./docs/openapi";
 import { PaystackClient, type PaymentGateway } from "./lib/paystack";
 import { errorHandler, notFound } from "./middleware/errorHandler";
 import { createRateLimiter } from "./middleware/rateLimit";
@@ -45,7 +47,14 @@ export function createApp(deps: Partial<AppDeps> = {}): Express {
       // (upgrade-insecure-requests). That breaks the check-in page when opened over plain http
       // on a phone on your Wi-Fi (http://192.168.x.x:4000). Everything else stays at the
       // default, including "scripts only from this origin" (why checkin.js is a separate file).
-      contentSecurityPolicy: { directives: { upgradeInsecureRequests: null } },
+      // imgSrc adds https: because event cover images live on other sites (the default only
+      // allows this origin and data: URLs, which blocked them on the share page and in the UI).
+      contentSecurityPolicy: {
+        directives: {
+          upgradeInsecureRequests: null,
+          imgSrc: ["'self'", "data:", "https:"],
+        },
+      },
     }),
   ); // security headers; also removes X-Powered-By
   app.use(cors({ origin: env.CORS_ORIGIN }));
@@ -70,8 +79,24 @@ export function createApp(deps: Partial<AppDeps> = {}): Express {
   app.get("/checkin", (_req, res) =>
     res.sendFile(path.join(publicDir, "checkin.html")),
   );
+  // The web app (a single page). Every /app/... path serves the same HTML; app.js reads the URL.
+  // `/` redirects there, so opening the bare domain shows the app rather than a JSON 404.
+  const sendApp: express.RequestHandler = (_req, res) =>
+    res.sendFile(path.join(publicDir, "app.html"));
+  app.get("/", (_req, res) => res.redirect("/app"));
+  app.get("/app", sendApp);
+  app.get("/app/*rest", sendApp);
   // Public share page for an event, with Open Graph tags for link previews (step 8).
   app.get("/e/:slug", sharePage);
+
+  // API docs: the OpenAPI spec is generated from the Zod schemas, so it can't drift (step 9).
+  const openApiSpec = buildOpenApiSpec(env.APP_BASE_URL);
+  app.get("/openapi.json", (_req, res) => res.json(openApiSpec));
+  app.use(
+    "/docs",
+    swaggerUi.serve,
+    swaggerUi.setup(openApiSpec, { customSiteTitle: "Eventful API docs" }),
+  );
   app.use(express.static(publicDir, { index: false }));
 
   // A broad limit on the whole API; the auth routes add a much stricter one of their own.

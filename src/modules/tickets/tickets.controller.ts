@@ -6,7 +6,7 @@ import { z } from "zod";
 import { EventIdParams, ObjectIdString } from "../events/events.schemas";
 import * as tickets from "./tickets.service";
 
-const TicketIdParams = z.object({ id: ObjectIdString });
+export const TicketIdParams = z.object({ id: ObjectIdString });
 
 export const mine = validated({}, async (req, res) => {
   const body: ApiSuccess<tickets.TicketDto[]> = {
@@ -38,7 +38,7 @@ export const attendees = validated(
 );
 
 /** Body: the scanned text (bare code or the full check-in URL), plus an optional event lock. */
-const CheckInBody = z.object({
+export const CheckInBody = z.object({
   code: z.string().trim().min(1).max(2000),
   eventId: ObjectIdString.optional(),
 });

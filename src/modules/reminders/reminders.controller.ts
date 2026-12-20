@@ -13,7 +13,7 @@ const TicketParams = z.object({ id: ObjectIdString });
  * the parsed type is `{ offsetMinutes: number } | { remindAt: Date }`, which the service narrows
  * with `"remindAt" in input`. `.strict()` rejects a body that sends both.
  */
-const AddReminderBody = z.union([
+export const AddReminderBody = z.union([
   z
     .object({
       offsetMinutes: z
@@ -66,11 +66,12 @@ export const remove = validated(
   },
 );
 
+export const ReminderSettingsBody = z.object({
+  muteCreatorReminders: z.boolean(),
+});
+
 export const settings = validated(
-  {
-    params: TicketParams,
-    body: z.object({ muteCreatorReminders: z.boolean() }),
-  },
+  { params: TicketParams, body: ReminderSettingsBody },
   async (req, res) => {
     const body: ApiSuccess<reminders.ReminderList> = {
       data: await reminders.setCreatorRemindersMuted(

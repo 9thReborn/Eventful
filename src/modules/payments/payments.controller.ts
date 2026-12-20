@@ -63,41 +63,40 @@ function sendOutcome(
  * pass a fake. This is *dependency injection*, and createApp() is the one place where the
  * real pieces get wired together.
  */
+// Exported so the OpenAPI spec (src/docs/openapi.ts) documents exactly what's validated.
+export const CheckoutBody = z.object({ eventId: ObjectIdString });
+export const VerifyQuery = z.object({
+  reference: z.string().trim().min(1).max(100),
+});
+export const CreatorPaymentsQuery = PaginationQuery.extend({
+  eventId: ObjectIdString.optional(),
+  status: z.enum(PAYMENT_STATUSES).optional(),
+});
+
 export function createPaymentsController(gateway: PaymentGateway) {
   return {
-    checkout: validated(
-      { body: z.object({ eventId: ObjectIdString }) },
-      async (req, res) => {
-        const result = await payments.checkout(
-          gateway,
-          getAuthUser(req).id,
-          req.valid.body.eventId,
-        );
-        const body: ApiSuccess<payments.CheckoutResult> = { data: result };
-        // 201: a ticket was created. 200: a checkout page was created for the user to pay on.
-        res.status(result.kind === "ticket" ? 201 : 200).json(body);
-      },
-    ),
+    checkout: validated({ body: CheckoutBody }, async (req, res) => {
+      const result = await payments.checkout(
+        gateway,
+        getAuthUser(req).id,
+        req.valid.body.eventId,
+      );
+      const body: ApiSuccess<payments.CheckoutResult> = { data: result };
+      // 201: a ticket was created. 200: a checkout page was created for the user to pay on.
+      res.status(result.kind === "ticket" ? 201 : 200).json(body);
+    }),
 
     // Public on purpose: Paystack redirects the payer's browser here (no token), and the call
     // only asks Paystack for the truth about a reference we issued. It reveals no personal data.
-    verify: validated(
-      { query: z.object({ reference: z.string().trim().min(1).max(100) }) },
-      async (req, res) => {
-        sendOutcome(
-          res,
-          await payments.verifyAndFulfill(gateway, req.valid.query.reference),
-        );
-      },
-    ),
+    verify: validated({ query: VerifyQuery }, async (req, res) => {
+      sendOutcome(
+        res,
+        await payments.verifyAndFulfill(gateway, req.valid.query.reference),
+      );
+    }),
 
     listForCreator: validated(
-      {
-        query: PaginationQuery.extend({
-          eventId: ObjectIdString.optional(),
-          status: z.enum(PAYMENT_STATUSES).optional(),
-        }),
-      },
+      { query: CreatorPaymentsQuery },
       async (req, res) => {
         const body: ApiSuccess<payments.CreatorPayments> = {
           data: await payments.listCreatorPayments(
