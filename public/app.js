@@ -21,7 +21,9 @@ function h(tag, attrs = {}, ...children) {
   return el;
 }
 const view = document.getElementById("view");
-const render = (...nodes) => view.replaceChildren(...nodes);
+// Drop null/false first: replaceChildren(null) would put the literal text "null" on the page.
+const render = (...nodes) =>
+  view.replaceChildren(...nodes.flat().filter((n) => n != null && n !== false));
 const naira = (kobo) =>
   kobo === 0
     ? "Free"
@@ -264,31 +266,17 @@ async function eventsPage() {
 async function eventPage(id) {
   const e = await api(`/api/v1/events/${encodeURIComponent(id)}`);
   const user = session.user;
-  const buy = h(
-    "button",
-    {},
-    e.priceKobo === 0
-      ? "Get free ticket"
-      : `Buy ticket · ${naira(e.priceKobo)}`,
-  );
-  buy.addEventListener("click", () =>
-    attempt(async () => {
-      const result = await api("/api/v1/payments/checkout", {
-        method: "POST",
-        body: { eventId: e.id },
-      });
-      if (result.kind === "payment")
-        location.href = result.authorizationUrl; // off to Paystack; back via /app/payment
-      else location.hash = "#/tickets";
-    }, buy),
-  );
+  // Share link from the address the visitor is actually using, so it's right even if the
+  // server's APP_BASE_URL is misconfigured (e.g. still localhost on Render).
+  const shareUrl = `${location.origin}/e/${encodeURIComponent(e.slug)}`;
+
   const copy = h("button", { class: "secondary" }, "Copy share link");
   copy.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(e.shareUrl);
+      await navigator.clipboard.writeText(shareUrl);
       copy.textContent = "Copied ✓";
     } catch {
-      prompt("Copy this link:", e.shareUrl);
+      prompt("Copy this link:", shareUrl);
     }
   });
 
@@ -316,19 +304,16 @@ async function eventPage(id) {
           ),
     ),
     h("div", { class: "card", style: "white-space:pre-wrap" }, e.description),
+    h("div", { class: "card" }, await ticketSection(e, user)),
     h(
       "div",
       { class: "row" },
-      user?.role === "eventee" && !e.isSoldOut ? buy : null,
-      !user
-        ? h("a", { class: "btn", href: "#/login" }, "Log in to get a ticket")
-        : null,
       copy,
       h(
         "a",
         {
           class: "btn secondary",
-          href: e.shareUrl,
+          href: shareUrl,
           target: "_blank",
           rel: "noopener",
         },
@@ -342,6 +327,77 @@ async function eventPage(id) {
           )
         : null,
     ),
+  );
+}
+
+/** What the visitor can do about tickets: always says something, never an empty space. */
+async function ticketSection(e, user) {
+  if (!user) {
+    return h(
+      "div",
+      { class: "row spread" },
+      h("span", {}, "Log in or sign up as an attendee to get a ticket."),
+      h(
+        "div",
+        { class: "row" },
+        h("a", { class: "btn", href: "#/login" }, "Log in"),
+        h("a", { class: "btn secondary", href: "#/register" }, "Sign up"),
+      ),
+    );
+  }
+  if (user.role === "creator") {
+    return h(
+      "span",
+      { class: "muted" },
+      user.id === e.creatorId
+        ? "This is your event. Attendees buy tickets from this page; see who's coming under Attendees."
+        : "You're signed in as an event creator. Creator accounts can't buy tickets: log in with an attendee (eventee) account to get one.",
+    );
+  }
+  // Eventee: show their ticket if they already have one (one ticket per eventee per event).
+  const mine = (await api("/api/v1/tickets/mine")).find(
+    (t) => t.eventId === e.id,
+  );
+  if (mine)
+    return h(
+      "div",
+      { class: "row spread" },
+      h("span", { class: "pill ok" }, "✓ You have a ticket for this event"),
+      h("a", { class: "btn secondary", href: "#/tickets" }, "View ticket & QR"),
+    );
+  if (e.isSoldOut) return h("span", { class: "pill bad" }, "Sold out");
+  if (new Date(e.startsAt) <= new Date())
+    return h("span", { class: "muted" }, "This event has already started.");
+
+  const buy = h(
+    "button",
+    {},
+    e.priceKobo === 0
+      ? "Get free ticket"
+      : `Buy ticket · ${naira(e.priceKobo)}`,
+  );
+  buy.addEventListener("click", () =>
+    attempt(async () => {
+      const result = await api("/api/v1/payments/checkout", {
+        method: "POST",
+        body: { eventId: e.id },
+      });
+      if (result.kind === "payment")
+        location.href = result.authorizationUrl; // off to Paystack; back via /app/payment
+      else location.hash = "#/tickets";
+    }, buy),
+  );
+  return h(
+    "div",
+    { class: "row spread" },
+    h(
+      "span",
+      {},
+      e.priceKobo === 0
+        ? "Free entry: reserve your place."
+        : "Pay securely with Paystack.",
+    ),
+    buy,
   );
 }
 

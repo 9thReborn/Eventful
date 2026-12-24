@@ -98,7 +98,12 @@ export type Env = z.infer<typeof EnvSchema>;
  * instead of editing the real environment.
  */
 export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = EnvSchema.safeParse(source);
+  const result = EnvSchema.safeParse({
+    ...source,
+    // On Render, every web service is told its public URL (https://<name>.onrender.com) in
+    // RENDER_EXTERNAL_URL. Use it when APP_BASE_URL isn't set, so links just work after deploy.
+    APP_BASE_URL: source.APP_BASE_URL || source.RENDER_EXTERNAL_URL,
+  });
   if (!result.success) {
     throw new Error(`Invalid environment variables:\n${z.prettifyError(result.error)}`);
   }
